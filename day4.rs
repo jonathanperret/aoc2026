@@ -29,9 +29,7 @@ fn optimize(barcode: &str) -> usize {
     for len in 1..barcode_chars.len() + 1 {
         let mut pattern = Vec::<char>::new();
         let mut success = true;
-        for chunk_index in 0..((barcode_chars.len() + len - 1) / len) {
-            let chunk = &barcode_chars
-                [chunk_index * len..(chunk_index * len + len).min(barcode_chars.len())];
+        for chunk in barcode_chars.chunks(len) {
             let mut new_pat = Vec::<char>::new();
             for j in 0..len {
                 let &chunk_c = chunk.get(j).unwrap_or(&'?');
