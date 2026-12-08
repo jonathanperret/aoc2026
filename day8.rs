@@ -42,8 +42,9 @@ fn find_c(s: usize, x: usize) -> usize {
     if x <= s {
         x
     } else {
-        let y = (x - s) as f64;
-        let n = (((8.0 * y + 1.0).sqrt() - 1.0) / 2.0).ceil() as usize;
+        let y = x - s;
+        let d = 8 * y;
+        let n = (d.isqrt() + 1) / 2;
         let l = s + n * (n + 1) / 2;
         let x2 = n + l - x;
         find_c(s, x2)
