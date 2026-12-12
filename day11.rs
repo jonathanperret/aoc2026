@@ -44,35 +44,42 @@ fn part1(input: &str) -> i64 {
     apply(input, 2026)
 }
 
+fn compile(line: &str) -> Box<dyn Fn(i64) -> i64> {
+    let words: Vec<&str> = line.split_ascii_whitespace().collect();
+    match words[..] {
+        ["acc", "=", "acc", "+", x] => {
+            let x = parse(x);
+            Box::new(move |acc| acc + x)
+        }
+        ["acc", "=", x, "-", "acc"] => {
+            let x = parse(x);
+            Box::new(move |acc| x - acc)
+        }
+        ["acc", "=", "acc", "+", x, "if", "acc", "<", y] => {
+            let (x, y) = (parse(x), parse(y));
+            Box::new(move |acc| if acc < y { acc + x } else { acc })
+        }
+        ["acc", "=", "acc", "+", x, "if", "acc", ">", y] => {
+            let (x, y) = (parse(x), parse(y));
+            Box::new(move |acc| if acc > y { acc + x } else { acc })
+        }
+        ["acc", "=", x, "-", "acc", "if", "acc", "<", y] => {
+            let (x, y) = (parse(x), parse(y));
+            Box::new(move |acc| if acc < y { x - acc } else { acc })
+        }
+        ["acc", "=", x, "-", "acc", "if", "acc", ">", y] => {
+            let (x, y) = (parse(x), parse(y));
+            Box::new(move |acc| if acc > y { x - acc } else { acc })
+        }
+        _ => todo!(),
+    }
+}
+
 fn apply(input: &str, acc: i64) -> i64 {
     let mut acc: i64 = acc;
     for line in input.lines() {
-        let words: Vec<&str> = line.split_ascii_whitespace().collect();
-        match words[..] {
-            ["acc", "=", "acc", "+", x, "if", "acc", "<", y] => {
-                if acc < parse(y) {
-                    acc = acc + parse(x);
-                }
-            }
-            ["acc", "=", x, "-", "acc"] => acc = parse(x) - acc,
-            ["acc", "=", x, "-", "acc", "if", "acc", ">", y] => {
-                if acc > parse(y) {
-                    acc = parse(x) - acc
-                }
-            }
-            ["acc", "=", x, "-", "acc", "if", "acc", "<", y] => {
-                if acc < parse(y) {
-                    acc = parse(x) - acc
-                }
-            }
-            ["acc", "=", "acc", "+", x] => acc = acc + parse(x),
-            ["acc", "=", "acc", "+", x, "if", "acc", ">", y] => {
-                if acc > parse(y) {
-                    acc = acc + parse(x)
-                }
-            }
-            _ => todo!(),
-        }
+        let compiled = compile(line);
+        acc = compiled(acc)
     }
     acc
 }
@@ -169,17 +176,20 @@ impl Interval {
     fn len(&self) -> i64 {
         self.max - self.min + 1
     }
+
+    fn total_len(intervals: &BTreeSet<Interval>) -> i64 {
+        intervals.iter().map(|interval| interval.len()).sum()
+    }
 }
 
 fn part2(input: &str) -> i64 {
     let goal = 2026;
-    let mut lines: Vec<&str> = input.lines().collect();
-    lines.reverse();
     let mut intervals: BTreeSet<Interval> = [Interval::between(goal, goal)].into();
-    let mut program = "".to_string();
-    for (n, line) in lines.iter().enumerate() {
+    let mut program_tail : Box<dyn Fn (i64)->i64> = Box::new(|x: i64| x);
+    for (n, line) in input.lines().collect::<Vec<_>>().into_iter().enumerate().rev() {
         println!("{n} {line}");
-        program = line.to_string() + "\n" + &program;
+        let compiled_line = compile(line);
+        program_tail = Box::new(move |x| program_tail(compiled_line(x)));
         let words: Vec<&str> = line.split_ascii_whitespace().collect();
         intervals = match words[..] {
             ["acc", "=", x, op, "acc", "if", "acc", "<", y] |
@@ -255,23 +265,23 @@ fn part2(input: &str) -> i64 {
         if false {
             // println!("{:?}", intervals);
             for interval in intervals.iter() {
-                let out_left = apply(&program, interval.min - 1);
-                let out_right = apply(&program, interval.max + 1);
+                let out_left = program_tail(interval.min - 1);
+                let out_right = program_tail(interval.max + 1);
                 let samples = interval
                     .sample(4)
                     .into_iter()
-                    .map(|target| apply(&program, target))
+                    .map(|target| program_tail(target))
                     .collect::<Vec<i64>>();
-                println!(
-                    "[{}..{}] -> ({}){:?}({})",
-                    interval.min, interval.max, out_left, samples, out_right
-                );
+                // println!(
+                //     "[{}..{}] -> ({}){:?}({})",
+                //     interval.min, interval.max, out_left, samples, out_right
+                // );
                 assert!(out_left != goal);
                 assert!(out_right != goal);
                 assert!(samples.iter().all(|&x| x == goal));
             }
         }
-        println!("{:?} intervals", intervals.len());
+        println!("{:?} intervals, {} total", intervals.len(), Interval::total_len(&intervals));
     }
-    intervals.iter().map(|interval| interval.len()).sum()
+    Interval::total_len(&intervals)
 }
